@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{view}} · Stockroom</title><link rel="stylesheet" href="/static/style.css">
+<body>
+{% macro csrf() %}<input type="hidden" name="token" value="{{token}}">{% endmacro %}
+<aside><strong><span>◈</span> Stockroom</strong>
+<small>WORKSPACE</small>
+<nav>{% for name,icon in [('Overview','▦'),('Orders','≡'),('Inventory','◇')] %}
+<a class="{{'active' if view==name}}" href="{{'/' if name=='Overview' else '/'+name}}"><b>{{icon}}</b>{{name}}</a>{% endfor %}</nav>
+<footer>Hamza Hassen<br><em>Demo workspace</em></footer></aside>
+<main>
+<header><div><small>OPERATIONS &nbsp; / &nbsp; {{dates[-1].strftime('%d %b %Y')|upper}} UTC</small>
+<h1>{{view}}</h1></div><div class="buttons"><a class="secondary" href="/orders.csv?status={{status}}">↓ Export CSV</a>
+<button onclick="document.querySelector('dialog').showModal()">＋ New order</button></div></header>
+{% for msg in get_flashed_messages() %}<p role="status">{{msg}}</p>{% endfor %}
+{% if view=='Overview' %}
+<section class="cards">
+{% for label,value,caption in [('Order value',(values|sum)|usd,'14 days · excludes cancellations'),('Pending',counts.get('Pending',0),'Waiting to be packed'),('Packed',counts.get('Packed',0),'Ready for dispatch'),('Low stock',low|length,'Products at reorder level')] %}
+<article><label>{{label}}</label><h2>{{value}}</h2><em>{{caption}}</em></article>{% endfor %}
+</section>
+<section class="split"><article>
+<h3>Daily order value <em>USD · last 14 days</em></h3>
+<div class="chart">{% for v in values %}<div title="{{dates[loop.index0]}} · {{v|usd}}"><i style="height:{{100*v/peak}}%"></i><em>{{dates[loop.index0].strftime('%d')}}</em></div>{% endfor %}</div>
+<em>{{dates[0].strftime('%b %d')}} – {{dates[-1].strftime('%b %d')}} · Order date</em>
+</article>
+<article><h3>Reorder list <a href="/Inventory">Inventory →</a></h3>
+{% for item in low[:4] %}<div class="line">{{item.name}}<span class="Pending">{{item.available}} left</span></div>
+{% else %}<em>All products are above reorder level.</em>{% endfor %}</article></section>
+{% endif %}
+<article class="sheet">
+{% if view=='Inventory' %}
+<h3>Available inventory <em>Reservations already deducted</em></h3>
+<div class="scroll"><table><thead><tr><th>Product<th>Unit price<th>Available<th>Reorder at<th>Receive stock</thead>
+{% for item in items %}<tr><td>{{item.name}}<td>{{item.price|usd}}<td><span class="{{'Pending' if item.available<=item.threshold else 'Shipped'}}">{{item.available}}</span><td>{{item.threshold}}<td>
+<form method="post" action="/receive/{{item.id}}">{{csrf()}}<input type="number" required min="1" max="1000" name="units" aria-label="Units of {{item.name}}"><button>Receive</button></form>
+{% endfor %}</table></div>
+{% else %}
+<h3>{% if view=='Overview' %}Latest orders <a href="/Orders">All orders →</a>{% else %}{{recent.total}} orders
+<form><select name="status" aria-label="Filter by status" onchange="this.form.submit()"><option value="">All statuses</option>{% for s in states %}<option {{'selected' if s==status}}>{{s}}</option>{% endfor %}</select></form>{% endif %}</h3>
+<div class="scroll"><table><thead><tr><th>Order<th>Date<th>Customer<th>Product<th>Units<th>Value<th>Status{% if view=='Orders' %}<th>Actions{% endif %}</thead>
+{% for o in recent.items %}<tr><td>#{{o.id}}<td>{{o.placed.strftime('%b %d')}}<td>{{o.customer}}<td>{{o.product.name}}<td>{{o.units}}<td>{{o.total|usd}}<td><span class="{{o.status}}">{{o.status}}</span>
+{% if view=='Orders' %}<td>{% if o.status in states[:2] %}<form method="post">{{csrf()}}
+<button formaction="/orders/{{o.id}}/{{'Packed' if o.status=='Pending' else 'Shipped'}}">{{'Pack' if o.status=='Pending' else 'Ship'}}</button>
+<button class="secondary" formaction="/orders/{{o.id}}/Cancelled" onclick="return confirm('Cancel order #{{o.id}} and return stock?')">Cancel</button></form>{% else %}—{% endif %}{% endif %}
+{% else %}<tr><td colspan="8">No orders found.{% endfor %}</table></div>
+{% if view=='Orders' %}<div class="pages">{% for num in recent.iter_pages() %}{% if num %}<a href="?page={{num}}&status={{status}}" class="{{'current' if num==recent.page}}">{{num}}</a>{% else %}…{% endif %}{% endfor %}</div>{% endif %}
+{% endif %}</article></main>
+<dialog><form method="post" action="/create">{{csrf()}}<h3>New order<button type="button" class="secondary" onclick="this.closest('dialog').close()">Close</button></h3>
+<label>Customer<input required maxlength="60" name="customer" autocomplete="off"></label>
+<label>Product<select name="product">{% for i in items %}<option value="{{i.id}}" {{'disabled' if not i.available}}>{{i.name}} · {{i.price|usd}} · {{i.available}} available</option>{% endfor %}</select></label>
+<label>Quantity<input name="units" type="number" min="1" max="1000" required value="1"></label><button>Create order</button></form></dialog></body></html>

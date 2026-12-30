@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && useradd -m stockroom
+COPY app.py .
+COPY static static
+COPY templates templates
+USER stockroom
+CMD ["sh", "-c", "flask --app app init && exec gunicorn --workers 2 --bind 0.0.0.0:8000 app:app"]
