@@ -26,4 +26,4 @@ jobs:
       - run: |
           python setup_demo.py
           docker compose up --build -d
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://localhost:8000/health
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://localhost:8000/health --retry-all-errors
